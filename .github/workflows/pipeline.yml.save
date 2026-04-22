@@ -1,0 +1,48 @@
+name: CI/CD Pipeline
+
+on:
+  push:
+    branches: [main]
+
+jobs:
+
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run flake8
+        run: pip install flake8 && flake8 api
+
+      - name: Run eslint
+        run: npm install && npx eslint frontend
+
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install deps & test
+        run: |
+          cd api
+          pip install -r requirements.txt
+          pip install pytest pytest-cov
+          pytest --cov=api --cov-report=xml
+
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build images
+        run: |
+          docker build -t api:latest api
+          docker build -t frontend:latest frontend
+          docker build -t worker:latest worker
+
+  security:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trivy scan
+        run: |
+          docker run --rm aquasec/trivy image api:latest
